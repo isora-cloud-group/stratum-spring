@@ -78,12 +78,21 @@ Ajuste las variables `TENANT_ORG`, `DB_PASSWORD` y `REDIS_PASSWORD` con las cred
 
 ## 5. Paso 3: Construcción y Despliegue
 
-```bash
-# Validar sintaxis de compose
-docker compose config
+### Modo A: Producción Soberana en Stratum (Recomendado)
+En producción, Spring Boot se conecta automáticamente al Redis soberano provisto por `stratum-org` y a la base de datos relacional del Core:
 
-# Compilar JAR y levantar contenedor
+```bash
 docker compose up -d --build
+```
+
+*(Si utiliza una imagen pre-compilada desde un registro CI/CD, defina `SPRING_IMAGE=ghcr.io/org/app:v1` en su `.env` y ejecute `docker compose up -d` sin `--build`).*
+
+### Modo B: Staging / Pruebas Locales Autónomas (`--profile standalone`)
+Si desea probar el servicio en su máquina local sin la isla `stratum-org`:
+1. Descomente la sección `ports:` en `docker-compose.yml` (`- "8080:8080"`).
+2. Ejecute con el perfil `standalone` (levanta un Redis local exclusivo):
+```bash
+docker compose --profile standalone up -d --build
 ```
 
 ---
