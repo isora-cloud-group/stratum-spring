@@ -1,0 +1,13 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+*.md
+docs/
+tests/
+.idea
+.vscode
+*.iml
+target/
+!target/*.jar

@@ -1,13 +1,10 @@
-# .cursorrules — Stratum-Spring Rules for AI and IDE
+# Stratum-Spring Cursor Rules
+# Revision 2.0.0 — Java 21 LTS / Spring Boot 3 Workload
 
-# 1. Architectural Guardrails
-- Workload connects ONLY to `stratum_${TENANT_ORG}_internal`.
-- Never attach this container directly to `stratum_dmz` or publish host ports.
-- Database host must point to `stratum-database-nginx`.
-- Redis must point to sovereign local instance `redis`.
-- Keep non-root user `spring` in Dockerfile.
-- Preserve `-XX:+UseContainerSupport` for cgroups memory safety.
-
-# 2. Metadata & Licensing
-- License: Apache License, Version 2.0 (Apache-2.0).
-- Author: Sandra Gabriela Puerto Torres / Isora Cloud Group.
+- Architecture: Pure Tier 3 Consumer Workload within Stratum Sovereign Multi-Tenant Architecture.
+- Ports: Never publish host ports (`ports:` must remain commented out or empty in production).
+- Network: Must attach exclusively to `stratum_${TENANT_ORG}_internal` via `external: true`.
+- Security: Always enforce `USER spring:spring` (UID 1000), `cap_drop: [ALL]`, `no-new-privileges: true`.
+- JVM: Always include container support flags `-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0`.
+- Timezone: Always enforce `TZ=UTC`.
+- Standalone Mode: Maintain local PostgreSQL 16 and Redis 7 definitions under `--profile standalone`.
