@@ -3,7 +3,7 @@
 
 > *"Isolation by design, not by discipline."*
 >
-> 📖 **[Manual de Operación y Despliegue Paso a Paso](docs/MANUAL_DE_USO.md)**
+> 📖 **[Step-by-Step Operations and Deployment Manual](docs/MANUAL_DE_USO.md)**
 
 [![Platform](https://img.shields.io/badge/Platform-Stratum%20Core%20v2.0-4f46e5?style=for-the-badge&logo=docker&logoColor=white)](#1-overview)
 [![Author](https://img.shields.io/badge/Author-Sandra%20Puerto%20%7C%20Isora-f59e0b?style=for-the-badge&logo=linkedin&logoColor=white)](https://stratum.isora.com.co)
@@ -37,26 +37,26 @@ In production, all external traffic is intercepted by the **Stratum Edge Router 
 
 ```mermaid
 flowchart TD
-    subgraph DMZ ["Capa Perimetral (DMZ)"]
-        R_EXT["Enrutador de Borde (Edge Router)"]
+    subgraph DMZ ["Perimeter Layer (DMZ)"]
+        R_EXT["Edge Router (DMZ Boundary)"]
     end
 
-    subgraph ORG ["Isla Organizacional Privada (stratum_tenant_internal)"]
-        R_ORG["Enrutador L7 Organizacional (stratum-org)"]
+    subgraph ORG ["Private Tenant Island (stratum_tenant_internal)"]
+        R_ORG["Organization L7 Router (stratum-org)"]
         APP["Spring Boot App (Java 21 LTS)<br/>stratum-app-tenant-spring:8080"]
-        REDIS["Redis Soberano 7<br/>redis:6379"]
+        REDIS["Sovereign Redis 7<br/>redis:6379"]
     end
 
-    subgraph CORE ["Capa Central de Datos (Core Persistence)"]
-        DB_PROXY["Proxy L4 Split-Horizon<br/>stratum-database-nginx:5432"]
+    subgraph CORE ["Core Persistence Layer (Core Persistence)"]
+        DB_PROXY["Split-Horizon L4 Proxy<br/>stratum-database-nginx:5432"]
         PG["PostgreSQL 16 Cluster"]
     end
 
     R_EXT -->|"HTTPS (SNI Passthrough)"| R_ORG
-    R_ORG -->|"HTTP Interno (Proxy Pass)"| APP
-    APP <-->|"Cache / Sesiones / Eventos"| REDIS
-    APP -->|"Conexión JDBC Segura"| DB_PROXY
-    DB_PROXY -->|"Túnel TCP L4"| PG
+    R_ORG -->|"Internal HTTP (Proxy Pass)"| APP
+    APP <-->|"Cache / Sessions / Events"| REDIS
+    APP -->|"Secure JDBC Connection"| DB_PROXY
+    DB_PROXY -->|"TCP L4 Stream Tunnel"| PG
 ```
 
 ---
@@ -67,16 +67,16 @@ For autonomous staging, developer machines, or CI/CD testing without the full St
 
 ```mermaid
 flowchart LR
-    subgraph STANDALONE ["Modo Autónomo Local (--profile standalone)"]
-        CLIENT["Cliente / Desarrollador"]
+    subgraph STANDALONE ["Standalone Autonomous Mode (--profile standalone)"]
+        CLIENT["Developer / QA Client"]
         APP_LOCAL["Spring Boot App Server<br/>(:8080)"]
-        PG_LOCAL["PostgreSQL 16 Local<br/>(Alias: stratum-database-nginx)"]
-        REDIS_LOCAL["Redis 7 Local<br/>(Alias: redis)"]
+        PG_LOCAL["Local PostgreSQL 16<br/>(Alias: stratum-database-nginx)"]
+        REDIS_LOCAL["Local Redis 7<br/>(Alias: redis)"]
     end
 
-    CLIENT -->|"HTTP / Pruebas"| APP_LOCAL
-    APP_LOCAL <-->|"Cache & Sesiones"| REDIS_LOCAL
-    APP_LOCAL -->|"JDBC Transaccional"| PG_LOCAL
+    CLIENT -->|"HTTP / Test Traffic"| APP_LOCAL
+    APP_LOCAL <-->|"Cache & Sessions"| REDIS_LOCAL
+    APP_LOCAL -->|"Transactional JDBC"| PG_LOCAL
 ```
 
 ---
@@ -86,19 +86,19 @@ flowchart LR
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Client as Cliente L7
+    participant Client as L7 Ingress Client
     participant Spring as Spring Boot App
     participant Actuator as Spring Actuator
     participant Redis as Redis 7
     participant DB as PostgreSQL 16
 
     Client->>Spring: GET /actuator/health
-    Spring->>Actuator: Ejecutar sondeos de estado
-    Actuator->>Redis: PING de conectividad
+    Spring->>Actuator: Run component readiness probes
+    Actuator->>Redis: PING connectivity check
     Redis-->>Actuator: PONG
-    Actuator->>DB: Validación de conexión JDBC
-    DB-->>Actuator: Conexión activa
-    Actuator-->>Spring: Estado UP (HTTP 200)
+    Actuator->>DB: JDBC connection validation
+    DB-->>Actuator: Connection established
+    Actuator-->>Spring: Health status UP (HTTP 200)
     Spring-->>Client: {"status": "UP"}
 ```
 
@@ -155,23 +155,23 @@ curl -i http://127.0.0.1:8080/actuator/health
 
 ## 5. Configuration Reference (`.env`)
 
-| Variable | Descripción | Valor por Defecto |
+| Variable | Description | Default Value |
 |:---|:---|:---|
-| `TENANT_ORG` | Identificador único de la organización (Inquilino) | `tenant-slug` *(Requerido)* |
-| `TZ` | Zona horaria del sistema | `UTC` |
-| `JAVA_IMAGE_TAG` | Etiqueta de la imagen base de Eclipse Temurin JRE | `21-jre-alpine` |
-| `MAVEN_IMAGE_TAG` | Etiqueta de la imagen constructora de Maven | `3.9-eclipse-temurin-21-alpine` |
-| `SPRING_MEM_LIMIT` | Límite máximo de memoria del contenedor | `1536M` |
-| `SPRING_MEM_RESERVATION` | Reserva garantizada de memoria | `512M` |
-| `SPRING_CPU_LIMIT` | Límite de núcleos de CPU para la aplicación | `2.0` |
-| `SPRING_PIDS_LIMIT` | Límite máximo de hilos/procesos | `300` |
-| `SPRING_TMPFS_SIZE` | Tamaño del disco volátil en RAM (`/tmp`) | `256m` |
-| `DB_HOST` | Host del proxy de base de datos | `stratum-database-nginx` |
-| `DB_PORT` | Puerto de base de datos PostgreSQL | `5432` |
-| `DB_DATABASE` | Nombre de la base de datos del inquilino | `${TENANT_ORG}_db` |
-| `DB_PASSWORD` | Contraseña de conexión a PostgreSQL | *(Requerido)* |
-| `REDIS_HOST` | Host del motor en memoria Redis | `redis` |
-| `REDIS_PASSWORD` | Contraseña soberana de Redis | *(Requerido)* |
+| `TENANT_ORG` | Unique organization slug identifier | `tenant-slug` *(Required)* |
+| `TZ` | System timezone | `UTC` |
+| `JAVA_IMAGE_TAG` | Eclipse Temurin JRE base image tag | `21-jre-alpine` |
+| `MAVEN_IMAGE_TAG` | Maven builder image tag | `3.9-eclipse-temurin-21-alpine` |
+| `SPRING_MEM_LIMIT` | Container maximum memory ceiling | `1536M` |
+| `SPRING_MEM_RESERVATION` | Guaranteed memory reservation | `512M` |
+| `SPRING_CPU_LIMIT` | CPU core allocation limit | `2.0` |
+| `SPRING_PIDS_LIMIT` | Maximum thread and process limit | `300` |
+| `SPRING_TMPFS_SIZE` | In-memory scratch disk quota (`/tmp`) | `256m` |
+| `DB_HOST` | Database proxy host | `stratum-database-nginx` |
+| `DB_PORT` | PostgreSQL database port | `5432` |
+| `DB_DATABASE` | Tenant database catalog name | `${TENANT_ORG}_db` |
+| `DB_PASSWORD` | PostgreSQL connection password | *(Required)* |
+| `REDIS_HOST` | In-memory engine host | `redis` |
+| `REDIS_PASSWORD` | Sovereign Redis password | *(Required)* |
 
 ---
 

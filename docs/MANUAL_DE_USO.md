@@ -1,99 +1,98 @@
-# Manual de Operación y Despliegue Paso a Paso — Stratum-Spring
+# Step-by-Step Operations and Deployment Manual — Stratum-Spring
 ### Stratum Sovereign Multi-Tenant Architecture — Isolation-by-Design Tooling Suite
 
-> **«Aislamiento por diseño, no por disciplina»**  
-> *(“Isolation by design, not by discipline”)*
+> **"Isolation by design, not by discipline."**
 >
-> *Stratum es una arquitectura de referencia y un conjunto de herramientas para operar múltiples organizaciones (inquilinos) sobre una misma infraestructura, con aislamiento de red por organización y un plano de control administrativo en línea de comandos. Está diseñada para reducir la dependencia de la disciplina operativa en el aislamiento entre inquilinos, y no constituye garantía de resultado.*
+> *Stratum is a sovereign reference architecture and engineering toolkit designed to operate multiple independent organizations (tenants) on a single physical or virtual infrastructure, providing topological isolation across network namespaces and an unattended CLI-driven control plane. It is engineered to minimize reliance on operational discipline for tenant isolation, and does not constitute a guarantee of outcome.*
 
-**Componente:** Carga de Trabajo de Aplicación Empresarial (Java 21 LTS / Spring Boot 3.3+ — Tier 3)  
-**Revisión:** 2.0.0  
-**Licencia:** Apache License, Version 2.0 (Apache-2.0)  
-**Titularidad:** Sandra Gabriela Puerto Torres / Isora Cloud Group  
-**Contacto y Soporte:** `contact@isora.com.co` | [https://stratum.isora.com.co](https://stratum.isora.com.co)
-
----
-
-## 📋 Tabla de Contenidos
-1. [Introducción y Rol en la Arquitectura](#1-introducción-y-rol-en-la-arquitectura)
-2. [Diagrama de Arquitectura de Red y Flujo de Peticiones](#2-diagrama-de-arquitectura-de-red-y-flujo-de-peticiones)
-3. [Requisitos Previos Indispensables](#3-requisitos-previos-indispensables)
-4. [Paso 1: Aprovisionar Base de Datos con Stratum-CLI](#4-paso-1-aprovisionar-base-de-datos-con-stratum-cli)
-5. [Paso 2: Configuración del Archivo .env](#5-paso-2-configuración-del-archivo-env)
-6. [Paso 3: Construcción y Despliegue](#6-paso-3-construcción-y-despliegue)
-   - [Modo A: Producción Soberana en Stratum](#modo-a-producción-soberana-en-stratum-recomendado)
-   - [Modo B: Pruebas Locales Autónomas (Standalone)](#modo-b-pruebas-locales-autónomas---profile-standalone)
-7. [Paso 4: Publicación de la Ruta L7 en la Isla Organizacional](#7-paso-4-publicación-de-la-ruta-l7-en-la-isla-organizacional)
-8. [Paso 5: Verificación de Salud con Spring Actuator](#8-paso-5-verificación-de-salud-con-spring-actuator)
-9. [Ajuste de Memoria de la JVM (RAM Tuning)](#9-ajuste-de-memoria-de-la-jvm-ram-tuning)
-10. [Resolución de Problemas Frecuentes (Troubleshooting)](#10-resolución-de-problemas-frecuentes-troubleshooting)
+**Component:** Enterprise Application Workload (Java 21 LTS / Spring Boot 3.3+ — Tier 3)  
+**Revision:** 2.0.0  
+**License:** Apache License, Version 2.0 (Apache-2.0)  
+**Copyright:** Sandra Gabriela Puerto Torres / Isora Cloud Group  
+**Contact & Support:** `contact@isora.com.co` | [https://stratum.isora.com.co](https://stratum.isora.com.co)
 
 ---
 
-## 1. Introducción y Rol en la Arquitectura
-
-`stratum-spring` implementa el patrón de **Carga de Trabajo Consumidora (Tier 3)** optimizada para aplicaciones corporativas en Java 21 y Spring Boot 3.3+. La carga de trabajo no publica puertos físicos en el host, delega el enrutamiento público al router de la organización (`stratum-org`), y consume la base de datos relacional PostgreSQL 16 a través del proxy Split-Horizon (`stratum-database-nginx:5432`).
+## 📋 Table of Contents
+1. [Introduction and Architectural Role](#1-introduction-and-architectural-role)
+2. [Network Architecture and Request Lifecycle](#2-network-architecture-and-request-lifecycle)
+3. [Prerequisites and System Requirements](#3-prerequisites-and-system-requirements)
+4. [Step 1: Database Provisioning via Stratum-CLI](#4-step-1-database-provisioning-via-stratum-cli)
+5. [Step 2: Environment Configuration (.env)](#5-step-2-environment-configuration-env)
+6. [Step 3: Build and Deployment](#6-step-3-build-and-deployment)
+   - [Mode A: Production Island Integration](#mode-a-production-island-integration-recommended)
+   - [Mode B: Standalone Autonomous Testing](#mode-b-standalone-autonomous-testing---profile-standalone)
+7. [Step 4: Layer 7 Route Registration](#7-step-4-layer-7-route-registration)
+8. [Step 5: Health Verification with Spring Actuator](#8-step-5-health-verification-with-spring-actuator)
+9. [JVM Memory Tuning in Containers](#9-jvm-memory-tuning-in-containers)
+10. [Troubleshooting Guide](#10-troubleshooting-guide)
 
 ---
 
-## 2. Diagrama de Arquitectura de Red y Flujo de Peticiones
+## 1. Introduction and Architectural Role
+
+`stratum-spring` implements the **Tier 3 Consumer Workload** pattern optimized for corporate applications built on Java 21 LTS and Spring Boot 3.3+. The workload exposes zero host ports, delegates public ingress mediation entirely to the organization boundary router (`stratum-org`), and consumes PostgreSQL 16 through the Split-Horizon Layer 4 persistence proxy (`stratum-database-nginx:5432`).
+
+---
+
+## 2. Network Architecture and Request Lifecycle
 
 ```mermaid
 flowchart TD
-    subgraph DMZ ["Perímetro Externo (DMZ)"]
-        EDGE["Stratum Edge Router<br/>(Traefik / Nginx)"]
+    subgraph DMZ ["Perimeter Layer (DMZ)"]
+        EDGE["Stratum Edge Router<br/>(Traefik / Nginx Ingress)"]
     end
 
-    subgraph ISLAND ["Isla Organizacional Privada (stratum_tenant_internal)"]
-        ROUTER["Router L7 Organizacional<br/>(stratum-org)"]
+    subgraph ISLAND ["Private Tenant Island (stratum_tenant_internal)"]
+        ROUTER["Organization L7 Router<br/>(stratum-org)"]
         SPRING["Spring Boot Workload (Java 21)<br/>stratum-app-tenant-spring:8080"]
-        REDIS["Redis Soberano 7<br/>redis:6379"]
+        REDIS["Sovereign Redis 7<br/>redis:6379"]
     end
 
-    subgraph PERSISTENCE ["Capa de Persistencia Core (Split-Horizon)"]
-        PROXY["Proxy L4 Split-Horizon<br/>stratum-database-nginx:5432"]
+    subgraph PERSISTENCE ["Core Persistence Layer (Split-Horizon)"]
+        PROXY["Split-Horizon L4 Proxy<br/>stratum-database-nginx:5432"]
         PG["PostgreSQL 16 Cluster"]
     end
 
     EDGE -->|"HTTPS / SNI"| ROUTER
-    ROUTER -->|"HTTP Interno (:8080)"| SPRING
-    SPRING <-->|"Cache / Sesiones / Colas"| REDIS
-    SPRING -->|"JDBC Conexión Segura"| PROXY
-    PROXY -->|"TCP Proxy L4"| PG
+    ROUTER -->|"Internal HTTP (:8080)"| SPRING
+    SPRING <-->|"Cache / Sessions / Events"| REDIS
+    SPRING -->|"Secure JDBC Connection"| PROXY
+    PROXY -->|"TCP L4 Stream Tunnel"| PG
 ```
 
 ---
 
-## 3. Requisitos Previos Indispensables
+## 3. Prerequisites and System Requirements
 
-1. **Stratum-Core en Ejecución:** Clúster de base de datos relacional activo en la capa central.
-2. **Isla Organizacional Activa:** Red privada `stratum_${TENANT_ORG}_internal` desplegada (`external: true`).
-3. **Memoria Recomendada:** Al menos 2 GB de memoria RAM disponibles en el host para permitir la compilación en contenedor y la asignación del heap de Java.
+1. **Stratum-Core Running:** Active PostgreSQL cluster in the data layer.
+2. **Organization Island Network:** Private network `stratum_${TENANT_ORG}_internal` provisioned (`external: true`).
+3. **Recommended Memory:** At least 2 GB of available host RAM for in-container compilation and Java heap allocation.
 
 ---
 
-## 4. Paso 1: Aprovisionar Base de Datos con Stratum-CLI
+## 4. Step 1: Database Provisioning via Stratum-CLI
 
-Ejecute en el nodo de control administrativo:
+Execute on the control node:
 
 ```bash
 stratum db create <TENANT_ORG> spring-app --engine postgres
 ```
 
-El CLI generará las credenciales y creará la base de datos `<TENANT_ORG>_db` y el usuario `<TENANT_ORG>_user`.
+The CLI will generate secure credentials and create the catalog `<TENANT_ORG>_db` along with the user `<TENANT_ORG>_user`.
 
 ---
 
-## 5. Paso 2: Configuración del Archivo .env
+## 5. Step 2: Environment Configuration (.env)
 
-Cree el archivo de variables a partir de la plantilla:
+Create your configuration file from the template:
 
 ```bash
 cp .env.example .env
 nano .env
 ```
 
-Parámetros fundamentales:
+Essential configuration variables:
 ```ini
 TENANT_ORG=acme
 TZ=UTC
@@ -101,41 +100,41 @@ DB_HOST=stratum-database-nginx
 DB_PORT=5432
 DB_DATABASE=acme_db
 DB_USERNAME=acme_user
-DB_PASSWORD=clave_segura_generada
+DB_PASSWORD=generated_secure_password
 REDIS_HOST=redis
 REDIS_PORT=6379
-REDIS_PASSWORD=clave_soberana_redis
+REDIS_PASSWORD=generated_sovereign_redis_password
 SPRING_MEM_LIMIT=1536M
 SPRING_MEM_RESERVATION=512M
 ```
 
 ---
 
-## 6. Paso 3: Construcción y Despliegue
+## 6. Step 3: Build and Deployment
 
-### Modo A: Producción Soberana en Stratum (Recomendado)
-En producción, el contenedor compila el código fuente vía Maven en su primera etapa (`builder`) y pasa el binario `.jar` resultante al runtime endurecido de Temurin 21 JRE (`runner`):
+### Mode A: Production Island Integration (Recommended)
+In production, the multi-stage Dockerfile compiles source code via Maven in the `builder` stage and transfers the resulting `.jar` into the hardened Eclipse Temurin 21 JRE Alpine runner:
 
 ```bash
 docker compose up -d --build
 ```
 
-### Modo B: Pruebas Locales Autónomas (`--profile standalone`)
-Si desea probar el servicio en una máquina de desarrollo local o en un entorno de integración continua sin la suite completa de Stratum-Core:
+### Mode B: Standalone Autonomous Testing (`--profile standalone`)
+To run and test the service locally or in standalone CI/CD without the Stratum-Core infrastructure:
 
 ```bash
-# 1. Crear red aislada del inquilino
+# 1. Create isolated tenant network
 docker network create stratum_acme_internal
 
-# 2. Desplegar clúster autónomo (App + Postgres 16 + Redis 7 locales)
+# 2. Boot autonomous cluster (App + local Postgres 16 + local Redis 7)
 docker compose --profile standalone up -d --build
 ```
 
 ---
 
-## 7. Paso 4: Publicación de la Ruta L7 en la Isla Organizacional
+## 7. Step 4: Layer 7 Route Registration
 
-Publique la carga de trabajo en el router perimetral de la organización:
+Register the application route with the organization perimeter router:
 
 ```bash
 stratum route add <TENANT_ORG> spring-app stratum-app-<TENANT_ORG>-spring:8080 --domain api.example.com
@@ -143,29 +142,29 @@ stratum route add <TENANT_ORG> spring-app stratum-app-<TENANT_ORG>-spring:8080 -
 
 ---
 
-## 8. Paso 5: Verificación de Salud con Spring Actuator
+## 8. Step 5: Health Verification with Spring Actuator
 
-El servicio incluye endpoints de diagnóstico en tiempo real:
+The application exposes real-time diagnostic and readiness endpoints:
 
 ```bash
-# Sondeo rápido de salud
+# Quick health probe
 docker compose exec app curl -s http://127.0.0.1:8080/health
 
-# Sondeo de Actuator detallado
+# Detailed Spring Boot Actuator probe
 docker compose exec app curl -s http://127.0.0.1:8080/actuator/health
 
-# Sondeo de preparación (Readiness Probe)
+# Kubernetes / Gateway readiness probe
 docker compose exec app curl -s http://127.0.0.1:8080/ready
 ```
 
 ---
 
-## 9. Ajuste de Memoria de la JVM (RAM Tuning)
+## 9. JVM Memory Tuning in Containers
 
-El contenedor está configurado con directivas modernas de la JVM para respetar los límites de Docker:
-* `-XX:+UseContainerSupport`: Detecta automáticamente los límites de CPU y memoria de cgroups v1 y v2.
-* `-XX:MaxRAMPercentage=75.0`: Asigna dinámicamente hasta el 75% del límite del contenedor al Heap de Java.
-* En `.env`, puede ajustar los límites según los recursos de su servidor:
+The container runtime is equipped with modern JVM ergonomics to strictly respect container resource boundaries:
+* `-XX:+UseContainerSupport`: Automatically detects cgroup v1 and cgroup v2 memory limits.
+* `-XX:MaxRAMPercentage=75.0`: Dynamically assigns up to 75% of the container memory limit to the Java Heap.
+* Adjust limits in `.env` according to server specifications:
   ```ini
   SPRING_MEM_LIMIT=2048M
   SPRING_MEM_RESERVATION=768M
@@ -173,11 +172,11 @@ El contenedor está configurado con directivas modernas de la JVM para respetar 
 
 ---
 
-## 10. Resolución de Problemas Frecuentes (Troubleshooting)
+## 10. Troubleshooting Guide
 
-| Síntoma | Causa Probable | Solución Recomendada |
+| Symptom | Probable Cause | Recommended Resolution |
 |:---|:---|:---|
-| **`OutOfMemoryError: Java heap space`** | El heap de Java superó la memoria asignada. | Incremente `SPRING_MEM_LIMIT` en `.env` (ej. `2048M` o `3072M`). |
-| **`Connection refused: stratum-database-nginx:5432`** | Red de datos no inicializada o DNS inaccesible. | En producción, verifique que `stratum-core` esté activo. En local, asegúrese de usar `--profile standalone`. |
-| **`WRONGPASS invalid username-password pair`** | Contraseña de Redis desalineada. | Asegúrese de que `REDIS_PASSWORD` en `.env` coincida exactamente entre servicios. |
-| **`Container health status: unhealthy`** | La aplicación no respondió dentro de `start_period`. | Revise los logs con `docker compose logs app` para detectar excepciones de inicio o migraciones lentas. |
+| **`OutOfMemoryError: Java heap space`** | Java heap ceiling reached. | Increase `SPRING_MEM_LIMIT` in `.env` (e.g. `2048M` or `3072M`). |
+| **`Connection refused: stratum-database-nginx:5432`** | Database proxy unreachable or DNS missing. | In production, verify `stratum-core` is active. In standalone, ensure `--profile standalone` was invoked. |
+| **`WRONGPASS invalid username-password pair`** | Redis credential mismatch. | Verify `REDIS_PASSWORD` in `.env` matches between services. |
+| **`Container health status: unhealthy`** | Application failed to bind within `start_period`. | Inspect logs using `docker compose logs app` to diagnose startup exceptions or slow migrations. |
