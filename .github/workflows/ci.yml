@@ -103,10 +103,10 @@ jobs:
 
       - name: Wait for Containers to Initialize
         run: |
-          echo "Waiting for Spring Boot to become healthy..."
+          echo "Waiting for Spring Boot Actuator to become UP..."
           for i in $(seq 1 40); do
-            if docker compose --profile standalone exec -T app curl -f -s http://127.0.0.1:8080/ready >/dev/null 2>&1; then
-              echo "Spring Boot application is READY!"
+            if docker compose --profile standalone exec -T app curl -f -s http://127.0.0.1:8080/actuator/health >/dev/null 2>&1; then
+              echo "Spring Boot Actuator is UP and READY!"
               break
             fi
             echo "Attempt $i/40: standing by..."
@@ -116,19 +116,27 @@ jobs:
       - name: Execute Live Smoke Tests
         run: |
           echo "--- Testing Root Endpoint ---"
-          docker compose --profile standalone exec -T app curl -f -s http://127.0.0.1:8080/
+          docker compose --profile standalone exec -T app curl -f -s http://127.0.0.1:8080/ || { docker compose --profile standalone exec -T app curl -i http://127.0.0.1:8080/; exit 1; }
           echo ""
 
           echo "--- Testing Health Endpoint ---"
-          docker compose --profile standalone exec -T app curl -f -s http://127.0.0.1:8080/health
+          docker compose --profile standalone exec -T app curl -f -s http://127.0.0.1:8080/health || { docker compose --profile standalone exec -T app curl -i http://127.0.0.1:8080/health; exit 1; }
           echo ""
 
           echo "--- Testing Ready Endpoint ---"
-          docker compose --profile standalone exec -T app curl -f -s http://127.0.0.1:8080/ready
+          docker compose --profile standalone exec -T app curl -f -s http://127.0.0.1:8080/ready || { docker compose --profile standalone exec -T app curl -i http://127.0.0.1:8080/ready; exit 1; }
           echo ""
 
           echo "--- Testing Actuator Health Probe ---"
-          docker compose --profile standalone exec -T app curl -f -s http://127.0.0.1:8080/actuator/health
+          docker compose --profile standalone exec -T app curl -f -s http://127.0.0.1:8080/actuator/health || { docker compose --profile standalone exec -T app curl -i http://127.0.0.1:8080/actuator/health; exit 1; }
+          echo ""
+
+          echo "--- Testing Actuator Liveness Probe ---"
+          docker compose --profile standalone exec -T app curl -f -s http://127.0.0.1:8080/actuator/health/liveness || { docker compose --profile standalone exec -T app curl -i http://127.0.0.1:8080/actuator/health/liveness; exit 1; }
+          echo ""
+
+          echo "--- Testing Actuator Readiness Probe ---"
+          docker compose --profile standalone exec -T app curl -f -s http://127.0.0.1:8080/actuator/health/readiness || { docker compose --profile standalone exec -T app curl -i http://127.0.0.1:8080/actuator/health/readiness; exit 1; }
           echo ""
 
       - name: Inspect Container Logs on Failure

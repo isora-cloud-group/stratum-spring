@@ -7,6 +7,12 @@ spring:
     name: stratum-app-${TENANT_ORG:tenant}-spring
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  data:
+    redis:
+      host: ${REDIS_HOST:${SPRING_DATA_REDIS_HOST:redis}}
+      port: ${REDIS_PORT:${SPRING_DATA_REDIS_PORT:6379}}
+      password: ${REDIS_PASSWORD:${SPRING_DATA_REDIS_PASSWORD:}}
+      timeout: 3000ms
 
 management:
   endpoints:
@@ -20,12 +26,17 @@ management:
       probes:
         enabled: true
   health:
+    defaults:
+      enabled: true
+    # Decouple external cache latency from container liveness/readiness probes
+    redis:
+      enabled: false
     livenessstate:
       enabled: true
     readinessstate:
       enabled: true
 
-# Logging configuration adhering to Stratum 12-factor JSON / stdout standards
+# Structured logging adhering to Stratum 12-factor stdout standards
 logging:
   pattern:
     console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} [%thread] %-5level %logger{36} - %msg%n"
