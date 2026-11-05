@@ -19,13 +19,16 @@ COPY . .
 RUN if [ -f "pom.xml" ]; then \
       echo "[Stratum-Spring] Building executable JAR via Maven..." && \
       mvn clean package -DskipTests --no-transfer-progress && \
-      cp target/*.jar /app.jar; \
+      JAR_TARGET=$(find target -maxdepth 1 -name '*.jar' ! -name '*original*' ! -name '*-sources*' ! -name '*-javadoc*' | head -n 1) && \
+      cp "$JAR_TARGET" /app.jar; \
     elif ls *.jar >/dev/null 2>&1; then \
       echo "[Stratum-Spring] Using pre-built root JAR..." && \
-      cp *.jar /app.jar; \
+      JAR_ROOT=$(find . -maxdepth 1 -name '*.jar' | head -n 1) && \
+      cp "$JAR_ROOT" /app.jar; \
     elif ls target/*.jar >/dev/null 2>&1; then \
       echo "[Stratum-Spring] Using pre-built target JAR..." && \
-      cp target/*.jar /app.jar; \
+      JAR_TARGET=$(find target -maxdepth 1 -name '*.jar' ! -name '*original*' | head -n 1) && \
+      cp "$JAR_TARGET" /app.jar; \
     else \
       echo "[Stratum-Spring] FATAL: No pom.xml or pre-built JAR found in workspace." && \
       exit 1; \
@@ -65,4 +68,4 @@ HEALTHCHECK --interval=20s --timeout=5s --start-period=30s --retries=5 \
 
 # Process init with Tini for clean SIGTERM / SIGINT shutdown propagation
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+CMD ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar \"$@\"", "--"]

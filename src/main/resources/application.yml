@@ -28,8 +28,10 @@ management:
   health:
     defaults:
       enabled: true
-    # Decouple external cache latency from container liveness/readiness probes
+    # Decouple external cache and database latency from container liveness/readiness probes
     redis:
+      enabled: false
+    db:
       enabled: false
     livenessstate:
       enabled: true

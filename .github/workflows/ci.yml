@@ -96,7 +96,9 @@ jobs:
         run: docker compose build app
 
       - name: Create Isolated Tenant Island Network
-        run: docker network create stratum_tenant-slug_internal
+        run: |
+          TENANT=$(grep '^TENANT_ORG=' .env | cut -d '=' -f 2)
+          docker network create "stratum_${TENANT:-tenant}_internal"
 
       - name: Boot Standalone Stack
         run: docker compose --profile standalone up -d
@@ -147,8 +149,9 @@ jobs:
       - name: Tear Down Stack
         if: always()
         run: |
+          TENANT=$(grep '^TENANT_ORG=' .env | cut -d '=' -f 2)
           docker compose --profile standalone down -v
-          docker network rm stratum_tenant-slug_internal || true
+          docker network rm "stratum_${TENANT:-tenant}_internal" || true
 
   # --------------------------------------------------------------------------
   # 4. Security Audit & Invariants Verification
