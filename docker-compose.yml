@@ -215,8 +215,9 @@ services:
 
   # --------------------------------------------------------------------------
   # 5. Standalone Local Development / Staging (--profile standalone)
-  # Confined strictly to `app_internal` (`internal: true`). Controlled exception
-  # to Zero Public Ports: binds strictly to loopback 127.0.0.1 (never 0.0.0.0).
+  # Joins `app_internal` (`internal: true`) for isolated local engines plus
+  # `standalone_local` (`enable_icc=false`) so Docker binds 127.0.0.1 host port.
+  # Controlled exception to Zero Public Ports: strictly 127.0.0.1 (never 0.0.0.0).
   # --------------------------------------------------------------------------
   app-standalone:
     <<: *app-common
@@ -236,6 +237,7 @@ services:
       CACHE_HOST: "valkey"
       SPRING_DATA_REDIS_HOST: "valkey"
     networks:
+      standalone_local: {}
       app_internal:
         aliases:
           - app
@@ -396,6 +398,7 @@ services:
 # Networks
 # - tenant_network / stratum_applications: external platform networks
 # - app_internal: private blind bridge (`internal: true`, IPv6 disabled)
+# - standalone_local: loopback-publish bridge (`enable_icc=false`, standalone app only)
 # ----------------------------------------------------------------------------
 networks:
   tenant_network:
@@ -409,6 +412,12 @@ networks:
     driver: bridge
     internal: true
     enable_ipv6: false
+  standalone_local:
+    name: ${APP_STANDALONE_NETWORK:-stratum_${APP_PROJECT:-spring}_standalone_local}
+    driver: bridge
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"
 
 volumes:
   postgres_data:
