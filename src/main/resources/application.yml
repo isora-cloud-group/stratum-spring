@@ -1,28 +1,29 @@
 server:
-  port: ${PORT:8080}
+  port: ${APP_PORT:${PORT:8080}}
   shutdown: graceful
 
 spring:
   application:
-    name: stratum-app-${TENANT_ORG:tenant}-spring
+    name: stratum-app-${TENANT_ORG:default}-${APP_PROJECT:spring}
   lifecycle:
     timeout-per-shutdown-phase: 20s
   data:
+    # Spring Data Redis properties used strictly in a nominative RESP2/RESP3 sense to connect to Valkey
     redis:
-      host: ${REDIS_HOST:${SPRING_DATA_REDIS_HOST:redis}}
-      port: ${REDIS_PORT:${SPRING_DATA_REDIS_PORT:6379}}
-      password: ${REDIS_PASSWORD:${SPRING_DATA_REDIS_PASSWORD:}}
+      host: ${CACHE_HOST:${REDIS_HOST:${SPRING_DATA_REDIS_HOST:valkey}}}
+      port: ${CACHE_PORT:${REDIS_PORT:${SPRING_DATA_REDIS_PORT:6379}}}
+      password: ${CACHE_PASSWORD:${REDIS_PASSWORD:${SPRING_DATA_REDIS_PASSWORD:}}}
       timeout: 3000ms
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health
       base-path: /actuator
   endpoint:
     health:
-      show-details: always
+      show-details: never
       probes:
         enabled: true
   health:

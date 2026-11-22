@@ -12,28 +12,39 @@ import java.util.Map;
 
 /**
  * Enterprise Root Controller and Diagnostics Probes
- * Provides standard JSON discovery and readiness signals for Stratum-Org router.
+ * Provides standard JSON discovery and readiness signals for Stratum ingress boundaries
+ * (stratum-org in multi-org and stratum-apps-gatekeeper in unique-org).
  */
 @RestController
 public class RootController {
 
-    @Value("${TENANT_ORG:default-tenant}")
+    @Value("${APP_PROJECT:spring}")
+    private String appProject;
+
+    @Value("${TENANT_ORG:default}")
     private String tenantOrg;
 
-    @Value("${server.port:8080}")
-    private String serverPort;
+    @Value("${CACHE_HOST:${REDIS_HOST:valkey}}")
+    private String cacheHost;
+
+    @Value("${CACHE_PORT:${REDIS_PORT:6379}}")
+    private String cachePort;
+
+    @Value("${CACHE_PASSWORD:${REDIS_PASSWORD:}}")
+    private String cachePassword;
 
     @GetMapping(value = "/", produces = "application/json")
     public ResponseEntity<Map<String, Object>> index() {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("status", "UP");
         response.put("component", "stratum-spring");
-        response.put("revision", "2.0.0");
-        response.put("architecture", "Stratum Sovereign Multi-Tenant Tier 3 Workload");
+        response.put("revision", "3.0.0");
+        response.put("architecture", "Stratum Sovereign Tier 3 Workload");
+        response.put("project", appProject);
         response.put("tenant", tenantOrg);
-        response.put("port", serverPort);
-        response.put("runtime", System.getProperty("java.runtime.name") + " " + System.getProperty("java.runtime.version"));
-        response.put("vm_vendor", System.getProperty("java.vm.vendor"));
+        response.put("cache_engine", "Valkey RESP");
+        response.put("cache_configured", cacheHost != null && !cacheHost.isBlank() && cachePort != null && !cachePort.isBlank());
+        response.put("cache_auth_configured", cachePassword != null && !cachePassword.isBlank());
         response.put("timestamp", Instant.now().toString());
         response.put("uptime_ms", ManagementFactory.getRuntimeMXBean().getUptime());
         return ResponseEntity.ok(response);
@@ -43,6 +54,7 @@ public class RootController {
     public ResponseEntity<Map<String, String>> health() {
         Map<String, String> status = new LinkedHashMap<>();
         status.put("status", "UP");
+        status.put("project", appProject);
         status.put("tenant", tenantOrg);
         status.put("timestamp", Instant.now().toString());
         return ResponseEntity.ok(status);
@@ -52,6 +64,7 @@ public class RootController {
     public ResponseEntity<Map<String, String>> ready() {
         Map<String, String> status = new LinkedHashMap<>();
         status.put("status", "READY");
+        status.put("project", appProject);
         status.put("tenant", tenantOrg);
         status.put("timestamp", Instant.now().toString());
         return ResponseEntity.ok(status);

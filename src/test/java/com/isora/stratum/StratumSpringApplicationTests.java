@@ -19,16 +19,20 @@ class StratumSpringApplicationTests {
 
     @Test
     void contextLoads() {
-        // Verifies Spring ApplicationContext starts cleanly
+        // Verifies Spring ApplicationContext starts cleanly with Valkey RESP property defaults
     }
 
     @Test
-    void rootEndpointReturnsUpStatus() throws Exception {
+    void rootEndpointReturnsUpStatusWithoutLeakingSensitiveRuntimeDetails() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.component").value("stratum-spring"))
-                .andExpect(jsonPath("$.revision").value("2.0.0"));
+                .andExpect(jsonPath("$.revision").value("3.0.0"))
+                .andExpect(jsonPath("$.project").value("spring"))
+                .andExpect(jsonPath("$.cache_engine").value("Valkey RESP"))
+                .andExpect(jsonPath("$.vm_vendor").doesNotExist())
+                .andExpect(jsonPath("$.cache_password").doesNotExist());
     }
 
     @Test

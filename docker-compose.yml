@@ -76,6 +76,7 @@ x-app-common: &app-common
       MAVEN_IMAGE_TAG: ${MAVEN_IMAGE_TAG:-3.9-eclipse-temurin-21-alpine}
   image: ${SPRING_IMAGE:-stratum-spring}:${SPRING_VERSION:-3.0.0}
   pull_policy: build
+  read_only: true
   tmpfs:
     - /tmp:size=${SPRING_TMPFS_SIZE:-256m},mode=1777,nosuid,nodev,exec
   security_opt:
@@ -274,6 +275,12 @@ services:
         aliases:
           - postgres
           - db-relational
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:size=32m,mode=1777,nosuid,nodev,noexec
+      - /var/run/postgresql:size=16m,mode=1777,nosuid,nodev,noexec
 
     security_opt:
       - no-new-privileges:true
