@@ -1,10 +1,11 @@
 # Stratum-Spring Cursor Rules
-# Revision 2.0.0 — Java 21 LTS / Spring Boot 3 Workload
+# Revision 3.0.0 — Java 21 LTS / Spring Boot 3 Workload
 
-- Architecture: Pure Tier 3 Consumer Workload within Stratum Sovereign Multi-Tenant Architecture.
-- Ports: Never publish host ports (`ports:` must remain commented out or empty in production).
-- Network: Must attach exclusively to `stratum_${TENANT_ORG}_internal` via `external: true`.
-- Security: Always enforce `USER spring:spring` (UID 1000), `cap_drop: [ALL]`, `no-new-privileges: true`.
-- JVM: Always include container support flags `-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0`.
-- Timezone: Always enforce `TZ=UTC`.
-- Standalone Mode: Maintain local PostgreSQL 16 and Redis 7 definitions under `--profile standalone`.
+- Architecture: Pure Tier 3 Consumer Workload within Stratum Sovereign Architecture (Linux kernel network namespaces + DOCKER-USER; never claim "physical isolation").
+- Profiles: Every service in `docker-compose.yml` MUST declare `profiles:` (`multi-org`, `multi-org-dedicated`, `unique-org`, `unique-org-dedicated`, `standalone`). Never reintroduce `all`.
+- Ports: Zero Public Ports (`0.0.0.0` / `::` prohibited). Only `app-standalone` binds `127.0.0.1:${APP_LOCAL_PORT:-8080}:8080`.
+- Networks: Never declare `internal: true` on `external: true` networks (`tenant_network`, `stratum_applications`, `stratum_outbound`). Dedicated `postgres` and `valkey` attach ONLY to `app_internal` (`internal: true`, `enable_ipv6: false`). `docker-compose.outbound.yml` attaches ONLY web services.
+- Images & Cache: Zero `:latest` tags. Dedicated cache uses `valkey/valkey:8.1-alpine` (BSD-3-Clause, `user: "999:1000"`, `read_only: true`, `--aclfile /tmp/users.acl` chmod 600, `--maxmemory-policy allkeys-lru`, `REDISCLI_AUTH` healthcheck). `application.yml` maps `${CACHE_HOST:${REDIS_HOST:valkey}}` etc. to `spring.data.redis` strictly for nominative RESP compatibility.
+- Security: Enforce `USER spring:spring` (UID/GID 1000, never 10001), `read_only: true`, `/tmp` `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges:true`, Actuator `health` only (`show-details: never`).
+- JVM & Timezone: Include `-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0` and enforce `TZ=UTC`.
+- Attribution & License: Preserve Sandra Gabriela Puerto Torres (SGPT), Isora Cloud Group, Google Antigravity AI, DeepSeek, and Apache-2.0 license.

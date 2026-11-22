@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-11-22
+### Added
+- **Five Explicit Deployment Profiles:** Implemented `multi-org`, `multi-org-dedicated`, `unique-org`, `unique-org-dedicated`, and `standalone` using YAML anchors (`x-app-common`, `x-app-env`, `x-app-labels`) with zero unprofiled services.
+- **Unique-Org & Dedicated Topology:** Added `app-unique-org` and `app-unique-org-dedicated` attaching exclusively to `stratum_applications` under alias `app-${APP_PROJECT:-spring}`, plus private `app_internal` (`internal: true`, `enable_ipv6: false`) for dedicated engines.
+- **Optional Outbound Override (`docker-compose.outbound.yml`):** Disabled by default; attaches exclusively the Spring Boot web service to `stratum_outbound` (`external: true`), never persistence engines or `standalone`.
+- **Uniform Tier 3 Environment Contract:** Standardized `.env.example` (`APP_PROJECT=spring`, `TENANT_ORG`, `APP_PORT=8080`, `APP_LOCAL_PORT=8080`, `DB_*`, `CACHE_*`, `STRATUM_CACHE_*`, `POSTGRES_*`, `SPRING_*`) with optional `CACHE_PASSWORD` in standard `unique-org`.
+- **Supply Chain & Governance:** Added `renovate.json`, `THIRD-PARTY-NOTICES.md` (upstream image/dependency notices and nominative Redis® trademark notice), and full CI matrix in `.github/workflows/ci.yml` (`actionlint`, `hadolint`, `gitleaks`, `trivy`, 5 profiles + `outbound`, Java unit tests, and standalone smoke verification).
+
+### Changed
+- **Cache Migration from Redis to Valkey 8.1 (`valkey/valkey:8.1-alpine`):** Replaced legacy Redis service with hardened Valkey running as `user: "999:1000"`, `read_only: true`, `/tmp/users.acl` (`0600`) disabling high-risk commands (`ACL`, `CONFIG`, `MODULE`, `DEBUG`, `SHUTDOWN`, `SAVE`, `BGSAVE`, `BGREWRITEAOF`, `REPLICAOF`, `SLAVEOF`), `--maxmemory-policy allkeys-lru`, and `REDISCLI_AUTH` healthcheck.
+- **Spring Contract & Version Alignment:** Updated `pom.xml`, `application.yml`, `RootController.java`, and `StratumSpringApplicationTests.java` to `3.0.0`, mapping `${CACHE_HOST:${REDIS_HOST:valkey}}`, `${CACHE_PORT:${REDIS_PORT:6379}}`, and `${CACHE_PASSWORD:${REDIS_PASSWORD:}}` to `spring.data.redis` for nominative RESP compatibility.
+- **PostgreSQL Hardening:** Enforced `password_encryption=scram-sha-256`, `read_only: true`, `cap_drop: [ALL]`, and `tmpfs` mounts (`/tmp`, `/var/run/postgresql`).
+- **Pinned Image Versions & Non-Root UID Clarity:** Eliminated all `:latest` image tags and confirmed real non-root `spring:spring` UID/GID `1000` across `Dockerfile` and all documentation.
+
+### Removed
+- Removed legacy `all` Compose profile and unprofiled `app` service.
+- Removed unauthenticated `/actuator/info` and `/actuator/metrics` exposure (`management.endpoints.web.exposure.include: health`, `show-details: never`) and sensitive JVM vendor/runtime fields from `GET /`.
+
+### Security
+- Enforced `read_only: true` + `tmpfs` across `app-*`, `postgres`, and `valkey`.
+- Enforced **Zero Public Ports** (`0.0.0.0` / `::` prohibited; `127.0.0.1:${APP_LOCAL_PORT:-8080}:8080` restricted strictly to `app-standalone`).
+
 ## [2.0.0] - 2026-11-05
 ### Added
 - **Multi-Stage Build System:** Maven 3.9 builder stage with automatic compilation and lightweight Eclipse Temurin 21 JRE Alpine runner.
