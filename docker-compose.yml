@@ -11,6 +11,7 @@
 #                       - multi-org-dedicated   (tenant_network + app_internal)
 #                       - unique-org            (stratum_applications)
 #                       - unique-org-dedicated  (stratum_applications + app_internal)
+#                       - standalone            (app_internal + 127.0.0.1 loopback)
 # Artifact .......... docker-compose.yml
 # Revision .......... 3.0.0
 # Status ............ Production
@@ -212,7 +213,41 @@ services:
       com.stratum-core.scenario: "unique-org-dedicated"
 
   # --------------------------------------------------------------------------
-  # 5. Dedicated Relational Persistence Engine (PostgreSQL 16 SCRAM-SHA-256)
+  # 5. Standalone Local Development / Staging (--profile standalone)
+  # Confined strictly to `app_internal` (`internal: true`). Controlled exception
+  # to Zero Public Ports: binds strictly to loopback 127.0.0.1 (never 0.0.0.0).
+  # --------------------------------------------------------------------------
+  app-standalone:
+    <<: *app-common
+    container_name: stratum-app-${APP_PROJECT:-spring}-standalone
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_LOCAL_PORT:-8080}:8080"
+    environment:
+      <<: *app-env
+      APP_ENV: "${APP_ENV:-local}"
+      TENANT_ORG: "${TENANT_ORG:-standalone}"
+      DB_HOST: "postgres"
+      CACHE_HOST: "valkey"
+      SPRING_DATA_REDIS_HOST: "valkey"
+    networks:
+      app_internal:
+        aliases:
+          - app
+          - spring-app
+          - app-${APP_PROJECT:-spring}
+    profiles:
+      - standalone
+    labels:
+      <<: *app-labels
+      com.stratum-core.scenario: "standalone"
+
+  # --------------------------------------------------------------------------
+  # 6. Dedicated Relational Persistence Engine (PostgreSQL 16 SCRAM-SHA-256)
   # Attached EXCLUSIVELY to `app_internal` (`internal: true`).
   # --------------------------------------------------------------------------
   postgres:
@@ -278,7 +313,7 @@ services:
       com.stratum-core.workload: "dedicated-postgres"
 
   # --------------------------------------------------------------------------
-  # 6. Dedicated In-Memory Cache Engine (Valkey 8.1 ACL — BSD-3-Clause)
+  # 7. Dedicated In-Memory Cache Engine (Valkey 8.1 ACL — BSD-3-Clause)
   # Attached EXCLUSIVELY to `app_internal` (`internal: true`).
   # Runs as non-root `valkey` (999:1000) under `read_only: true` + `--aclfile`.
   # --------------------------------------------------------------------------
