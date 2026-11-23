@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] - 2026-11-22
+### Added
+- **Three Exclusive Modes (`delegated`, `isolated`, `test`):** Refactored `docker-compose.yml` and `docker-compose.outbound.yml` around `stratum-org` islands, loopback `--profile test` (`127.0.0.1:${APP_LOCAL_PORT:-8080}:8080`), and `stratum.org`/`stratum.mode`/`stratum.role` labels.
+- **Valkey 8.1 Prefix-Scoped ACLs (`application.yml` & `RootController.java`):** Mapped `CACHE_USER` (`spring.data.redis.username`) and `CACHE_PREFIX` (`spring.cache.redis.key-prefix`) across Spring Boot `3.1.0`; updated dedicated `valkey` to enforce `user default off`, `user healthcheck -@all +ping` (`VALKEY_HEALTHCHECK_PASSWORD`), and prefix-scoped app ACLs.
+- **1:1 Env Parity & CI:** Aligned `.env.example` 1:1 with Compose (`APP_TEST_NETWORK`, `CACHE_USER`, `CACHE_PREFIX`, `VALKEY_HEALTHCHECK_PASSWORD`, `SPRING_VERSION=3.1.0`), added `AUDITORIA*.md` to `.gitignore`, and updated `.github/workflows/ci.yml` for the 3-mode matrix and `test` smoke verification.
+
+### Removed
+- Retired legacy profiles (`multi-org*`, `unique-org*`, `standalone`, `all`), `stratum_applications`, and `STRATUM_APPLICATIONS_NETWORK`.
+
 ## [3.0.0] - 2026-11-22
 ### Added
 - **Five Explicit Deployment Profiles:** Implemented `multi-org`, `multi-org-dedicated`, `unique-org`, `unique-org-dedicated`, and `standalone` using YAML anchors (`x-app-common`, `x-app-env`, `x-app-labels`) with zero unprofiled services.

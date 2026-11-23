@@ -8,11 +8,11 @@ This directory (`src/`) hosts the source code structure for enterprise **Java 21
 
 ```text
 stratum-spring/
-├── pom.xml                                   # Maven dependency and build configuration (v3.0.0)
+├── pom.xml                                   # Maven dependency and build configuration (v3.1.0)
 ├── Dockerfile                                # Multi-stage hardened builder & runner (Temurin 21 JRE, UID 1000)
-├── docker-compose.yml                        # 5 explicit scenario profiles (multi-org*, unique-org*, standalone)
-├── docker-compose.outbound.yml               # Optional web-only outbound override (disabled by default)
-├── .env.example                              # Uniform Tier 3 environment configuration template
+├── docker-compose.yml                        # 3 explicit exclusive modes (delegated, isolated, test)
+├── docker-compose.outbound.yml               # Optional web-only outbound override (delegated, isolated)
+├── .env.example                              # 1:1 Uniform Tier 3 environment configuration template
 └── src/
     ├── main/
     │   ├── java/com/isora/stratum/
@@ -33,7 +33,7 @@ stratum-spring/
 ### Mode 1: Automated In-Container Build (Multi-Stage Build)
 The `Dockerfile` includes a `builder` stage based on `maven:3.9-eclipse-temurin-21-alpine`. Executing:
 ```bash
-docker compose --profile standalone up -d --build
+docker compose --profile test up -d --build
 ```
 downloads Maven dependencies, compiles Java classes, packages the executable JAR, and copies only the final artifact into the hardened Eclipse Temurin JRE Alpine runtime stage (`runner`, running as `spring:spring` UID/GID `1000`).
 
@@ -48,7 +48,7 @@ If your continuous integration pipeline builds the executable JAR beforehand:
 
 | Route | Method | Description |
 |:---|:---:|:---|
-| `/` | `GET` | Service status, `3.0.0` revision, project/tenant metadata, Valkey RESP readiness, and uptime. |
+| `/` | `GET` | Service status, `3.1.0` revision, project/tenant metadata, Valkey RESP/ACL readiness, and uptime. |
 | `/health` | `GET` | High-frequency container health probe. |
 | `/ready` | `GET` | Readiness probe for boundary router traffic dispatch. |
 | `/actuator/health` | `GET` | Spring Boot Actuator health probe (`show-details: never`, liveness & readiness enabled). |
