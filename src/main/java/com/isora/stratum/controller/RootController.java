@@ -13,7 +13,7 @@ import java.util.Map;
 /**
  * Enterprise Root Controller and Diagnostics Probes
  * Provides standard JSON discovery and readiness signals for Stratum ingress boundaries
- * (stratum-org in multi-org and stratum-apps-gatekeeper in unique-org).
+ * (stratum-org nginx boundary router).
  */
 @RestController
 public class RootController {
@@ -30,6 +30,12 @@ public class RootController {
     @Value("${CACHE_PORT:${REDIS_PORT:6379}}")
     private String cachePort;
 
+    @Value("${CACHE_USER:${REDIS_USERNAME:}}")
+    private String cacheUser;
+
+    @Value("${CACHE_PREFIX:${REDIS_PREFIX:}}")
+    private String cachePrefix;
+
     @Value("${CACHE_PASSWORD:${REDIS_PASSWORD:}}")
     private String cachePassword;
 
@@ -38,12 +44,14 @@ public class RootController {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("status", "UP");
         response.put("component", "stratum-spring");
-        response.put("revision", "3.0.0");
+        response.put("revision", "3.1.0");
         response.put("architecture", "Stratum Sovereign Tier 3 Workload");
         response.put("project", appProject);
         response.put("tenant", tenantOrg);
         response.put("cache_engine", "Valkey RESP");
         response.put("cache_configured", cacheHost != null && !cacheHost.isBlank() && cachePort != null && !cachePort.isBlank());
+        response.put("cache_user_configured", cacheUser != null && !cacheUser.isBlank());
+        response.put("cache_prefix", cachePrefix != null ? cachePrefix : "");
         response.put("cache_auth_configured", cachePassword != null && !cachePassword.isBlank());
         response.put("timestamp", Instant.now().toString());
         response.put("uptime_ms", ManagementFactory.getRuntimeMXBean().getUptime());

@@ -6,14 +6,12 @@
 #
 # Component ......... spring-workload
 # Function .......... Sovereign Tier 3 Spring Boot application server with
-#                     explicit additive scenario profiles:
-#                       - multi-org             (stratum_${TENANT_ORG}_internal)
-#                       - multi-org-dedicated   (tenant_network + app_internal)
-#                       - unique-org            (stratum_applications)
-#                       - unique-org-dedicated  (stratum_applications + app_internal)
-#                       - standalone            (app_internal + 127.0.0.1 loopback)
+#                     three exclusive deployment modes:
+#                       - delegated (stratum_${TENANT_ORG}_internal)
+#                       - isolated  (tenant_network + app_internal)
+#                       - test      (app_internal + test_local 127.0.0.1)
 # Artifact .......... docker-compose.yml
-# Revision .......... 3.0.0
+# Revision .......... 3.1.0
 # Status ............ Production
 #
 # ============================================================================
@@ -31,25 +29,30 @@ x-app-env: &app-env
   TZ: "${TZ:-UTC}"
   APP_ENV: "${APP_ENV:-production}"
   APP_PROJECT: "${APP_PROJECT:-spring}"
+  TENANT_ORG: "${TENANT_ORG:-acme}"
   APP_PORT: "${APP_PORT:-8080}"
   PORT: "${APP_PORT:-8080}"
   # Database Contract (PostgreSQL)
   DB_CONNECTION: "${DB_CONNECTION:-pgsql}"
   DB_HOST: "${DB_HOST:-stratum-database-nginx}"
   DB_PORT: "${DB_PORT:-5432}"
-  DB_NAME: "${DB_NAME:-${DB_DATABASE:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}}"
-  DB_DATABASE: "${DB_NAME:-${DB_DATABASE:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}}"
-  DB_USER: "${DB_USER:-${DB_USERNAME:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}}"
-  DB_USERNAME: "${DB_USER:-${DB_USERNAME:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}}"
+  DB_NAME: "${DB_NAME:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}"
+  DB_DATABASE: "${DB_NAME:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}"
+  DB_USER: "${DB_USER:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}"
+  DB_USERNAME: "${DB_USER:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}"
   DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD required}"
   DB_SSLMODE: "${DB_SSLMODE:-prefer}"
-  # Cache / Queue Contract (Valkey 8.1 — nominative RESP compatibility)
-  CACHE_HOST: "${CACHE_HOST:-${REDIS_HOST:-valkey}}"
-  CACHE_PORT: "${CACHE_PORT:-${REDIS_PORT:-6379}}"
-  CACHE_PASSWORD: "${CACHE_PASSWORD:-${REDIS_PASSWORD:-}}"
-  SPRING_DATA_REDIS_HOST: "${CACHE_HOST:-${REDIS_HOST:-valkey}}"
-  SPRING_DATA_REDIS_PORT: "${CACHE_PORT:-${REDIS_PORT:-6379}}"
-  SPRING_DATA_REDIS_PASSWORD: "${CACHE_PASSWORD:-${REDIS_PASSWORD:-}}"
+  # Cache / Queue Contract (Valkey 8.1 ACL — nominative RESP compatibility)
+  CACHE_HOST: "${CACHE_HOST:-valkey}"
+  CACHE_PORT: "${CACHE_PORT:-6379}"
+  CACHE_USER: "${CACHE_USER:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}"
+  CACHE_PASSWORD: "${CACHE_PASSWORD:?CACHE_PASSWORD required}"
+  CACHE_PREFIX: "${CACHE_PREFIX:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}:}"
+  SPRING_DATA_REDIS_HOST: "${CACHE_HOST:-valkey}"
+  SPRING_DATA_REDIS_PORT: "${CACHE_PORT:-6379}"
+  SPRING_DATA_REDIS_USERNAME: "${CACHE_USER:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}"
+  SPRING_DATA_REDIS_PASSWORD: "${CACHE_PASSWORD:?CACHE_PASSWORD required}"
+  SPRING_CACHE_REDIS_KEY_PREFIX: "${CACHE_PREFIX:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}:}"
   # JVM Tuning & Cgroup Adaptation
   JAVA_OPTS: "${JAVA_OPTS:--XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom}"
 
@@ -62,9 +65,10 @@ x-app-labels: &app-labels
   com.stratum-core.component: "consumer-workload"
   com.stratum-core.workload: "spring-suite"
   com.stratum-core.project: "${APP_PROJECT:-spring}"
-  com.stratum-core.organization: "${TENANT_ORG:-default}"
-  com.stratum-core.revision: "3.0.0"
+  com.stratum-core.organization: "${TENANT_ORG:-acme}"
+  com.stratum-core.revision: "3.1.0"
   com.stratum-core.slogan: "Isolation by design, not by discipline."
+  stratum.org: "${TENANT_ORG:-acme}"
 
 x-app-common: &app-common
   <<: *defaults
@@ -74,7 +78,7 @@ x-app-common: &app-common
     args:
       JAVA_IMAGE_TAG: ${JAVA_IMAGE_TAG:-21-jre-alpine}
       MAVEN_IMAGE_TAG: ${MAVEN_IMAGE_TAG:-3.9-eclipse-temurin-21-alpine}
-  image: ${SPRING_IMAGE:-stratum-spring}:${SPRING_VERSION:-3.0.0}
+  image: ${SPRING_IMAGE:-stratum-spring}:${SPRING_VERSION:-3.1.0}
   pull_policy: build
   read_only: true
   tmpfs:
@@ -98,20 +102,20 @@ x-app-common: &app-common
     retries: 5
     start_period: 25s
 
-name: stratum-app-${TENANT_ORG:-default}-${APP_PROJECT:-spring}
+name: stratum-app-${TENANT_ORG:-acme}-${APP_PROJECT:-spring}
 
 services:
 
   # --------------------------------------------------------------------------
-  # 1. Multi-Org Standard Workload (--profile multi-org)
+  # 1. Delegated Workload (--profile delegated)
   # Attached strictly to the organization's isolated network (`tenant_network`).
   # --------------------------------------------------------------------------
-  app-multi-org:
+  app-delegated:
     <<: *app-common
-    container_name: stratum-app-${TENANT_ORG:-acme}-${APP_PROJECT:-spring}-multi-org
+    container_name: stratum-app-${TENANT_ORG:-acme}-${APP_PROJECT:-spring}-delegated
     environment:
       <<: *app-env
-      TENANT_ORG: "${TENANT_ORG:?TENANT_ORG is required in multi-org}"
+      TENANT_ORG: "${TENANT_ORG:?TENANT_ORG is required in delegated mode}"
     networks:
       tenant_network:
         aliases:
@@ -121,19 +125,20 @@ services:
           - stratum-app-spring
           - stratum-app-${TENANT_ORG:-acme}-spring
     profiles:
-      - multi-org
+      - delegated
     labels:
       <<: *app-labels
-      com.stratum-core.scenario: "multi-org"
+      stratum.mode: "delegated"
+      stratum.role: "app"
 
   # --------------------------------------------------------------------------
-  # 2. Multi-Org Dedicated Workload (--profile multi-org-dedicated)
+  # 2. Isolated Workload (--profile isolated)
   # Dual-homed web service between `tenant_network` and private `app_internal`.
   # Persistence engines remain strictly confined inside `app_internal`.
   # --------------------------------------------------------------------------
-  app-multi-org-dedicated:
+  app-isolated:
     <<: *app-common
-    container_name: stratum-app-${TENANT_ORG:-acme}-${APP_PROJECT:-spring}-multi-org-dedicated
+    container_name: stratum-app-${TENANT_ORG:-acme}-${APP_PROJECT:-spring}-isolated
     depends_on:
       postgres:
         condition: service_healthy
@@ -141,7 +146,7 @@ services:
         condition: service_healthy
     environment:
       <<: *app-env
-      TENANT_ORG: "${TENANT_ORG:?TENANT_ORG is required in multi-org-dedicated}"
+      TENANT_ORG: "${TENANT_ORG:?TENANT_ORG is required in isolated mode}"
       DB_HOST: "postgres"
       CACHE_HOST: "valkey"
       SPRING_DATA_REDIS_HOST: "valkey"
@@ -155,73 +160,20 @@ services:
           - stratum-app-${TENANT_ORG:-acme}-spring
       app_internal: {}
     profiles:
-      - multi-org-dedicated
+      - isolated
     labels:
       <<: *app-labels
-      com.stratum-core.scenario: "multi-org-dedicated"
+      stratum.mode: "isolated"
+      stratum.role: "app"
 
   # --------------------------------------------------------------------------
-  # 3. Unique-Org Standard Workload (--profile unique-org)
-  # Attached strictly to `stratum_applications` under alias `app-${APP_PROJECT}`.
-  # CACHE_PASSWORD is optional in standard unique-org without shared Valkey.
+  # 3. Test / Dev Workload (--profile test)
+  # Joins `app_internal` (`internal: true`) + `test_local` (`enable_icc=false`)
+  # so Docker binds 127.0.0.1 host loopback port only.
   # --------------------------------------------------------------------------
-  app-unique-org:
+  app-test:
     <<: *app-common
-    container_name: stratum-app-${APP_PROJECT:-spring}-unique-org
-    environment:
-      <<: *app-env
-      TENANT_ORG: "${TENANT_ORG:-unique-org}"
-      CACHE_PASSWORD: "${CACHE_PASSWORD:-}"
-      SPRING_DATA_REDIS_PASSWORD: "${CACHE_PASSWORD:-${REDIS_PASSWORD:-}}"
-    networks:
-      stratum_applications:
-        aliases:
-          - app-${APP_PROJECT:-spring}
-    profiles:
-      - unique-org
-    labels:
-      <<: *app-labels
-      com.stratum-core.scenario: "unique-org"
-
-  # --------------------------------------------------------------------------
-  # 4. Unique-Org Dedicated Workload (--profile unique-org-dedicated)
-  # Dual-homed web service between `stratum_applications` and `app_internal`.
-  # Persistence engines remain strictly confined inside `app_internal`.
-  # --------------------------------------------------------------------------
-  app-unique-org-dedicated:
-    <<: *app-common
-    container_name: stratum-app-${APP_PROJECT:-spring}-unique-org-dedicated
-    depends_on:
-      postgres:
-        condition: service_healthy
-      valkey:
-        condition: service_healthy
-    environment:
-      <<: *app-env
-      TENANT_ORG: "${TENANT_ORG:-unique-org}"
-      DB_HOST: "postgres"
-      CACHE_HOST: "valkey"
-      SPRING_DATA_REDIS_HOST: "valkey"
-    networks:
-      stratum_applications:
-        aliases:
-          - app-${APP_PROJECT:-spring}
-      app_internal: {}
-    profiles:
-      - unique-org-dedicated
-    labels:
-      <<: *app-labels
-      com.stratum-core.scenario: "unique-org-dedicated"
-
-  # --------------------------------------------------------------------------
-  # 5. Standalone Local Development / Staging (--profile standalone)
-  # Joins `app_internal` (`internal: true`) for isolated local engines plus
-  # `standalone_local` (`enable_icc=false`) so Docker binds 127.0.0.1 host port.
-  # Controlled exception to Zero Public Ports: strictly 127.0.0.1 (never 0.0.0.0).
-  # --------------------------------------------------------------------------
-  app-standalone:
-    <<: *app-common
-    container_name: stratum-app-${APP_PROJECT:-spring}-standalone
+    container_name: stratum-app-${TENANT_ORG:-acme}-${APP_PROJECT:-spring}-test
     depends_on:
       postgres:
         condition: service_healthy
@@ -232,39 +184,39 @@ services:
     environment:
       <<: *app-env
       APP_ENV: "${APP_ENV:-local}"
-      TENANT_ORG: "${TENANT_ORG:-standalone}"
       DB_HOST: "postgres"
       CACHE_HOST: "valkey"
       SPRING_DATA_REDIS_HOST: "valkey"
     networks:
-      standalone_local: {}
+      test_local: {}
       app_internal:
         aliases:
           - app
           - spring-app
           - app-${APP_PROJECT:-spring}
     profiles:
-      - standalone
+      - test
     labels:
       <<: *app-labels
-      com.stratum-core.scenario: "standalone"
+      stratum.mode: "test"
+      stratum.role: "app"
 
   # --------------------------------------------------------------------------
-  # 6. Dedicated Relational Persistence Engine (PostgreSQL 16 SCRAM-SHA-256)
+  # 4. Isolated / Test Relational Engine (PostgreSQL 16 SCRAM-SHA-256)
   # Attached EXCLUSIVELY to `app_internal` (`internal: true`).
   # --------------------------------------------------------------------------
   postgres:
     <<: *defaults
     image: ${POSTGRES_IMAGE:-postgres}:${POSTGRES_VERSION:-16-alpine}
-    container_name: stratum-app-${TENANT_ORG:-default}-${APP_PROJECT:-spring}-postgres
+    container_name: stratum-app-${TENANT_ORG:-acme}-${APP_PROJECT:-spring}-postgres
     init: true
     shm_size: 256m
     command: ["postgres", "-c", "password_encryption=scram-sha-256"]
 
     environment:
       TZ: "${TZ:-UTC}"
-      POSTGRES_DB: "${DB_NAME:-${DB_DATABASE:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}}"
-      POSTGRES_USER: "${DB_USER:-${DB_USERNAME:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}}"
+      POSTGRES_DB: "${DB_NAME:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}"
+      POSTGRES_USER: "${DB_USER:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}"
       POSTGRES_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD required}"
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
       PGDATA: /var/lib/postgresql/data/pgdata
@@ -313,41 +265,44 @@ services:
       start_period: 15s
 
     profiles:
-      - multi-org-dedicated
-      - unique-org-dedicated
-      - standalone
+      - isolated
+      - test
 
     labels:
       <<: *app-labels
-      com.stratum-core.workload: "dedicated-postgres"
+      com.stratum-core.workload: "isolated-postgres"
+      stratum.role: "isolated-postgres"
 
   # --------------------------------------------------------------------------
-  # 7. Dedicated In-Memory Cache Engine (Valkey 8.1 ACL — BSD-3-Clause)
+  # 5. Isolated / Test In-Memory Cache Engine (Valkey 8.1 ACL — BSD-3-Clause)
   # Attached EXCLUSIVELY to `app_internal` (`internal: true`).
-  # Runs as non-root `valkey` (999:1000) under `read_only: true` + `--aclfile`.
   # --------------------------------------------------------------------------
   valkey:
     <<: *defaults
     image: ${STRATUM_CACHE_IMAGE:-valkey/valkey}:${STRATUM_CACHE_VERSION:-8.1-alpine}
-    container_name: stratum-app-${TENANT_ORG:-default}-${APP_PROJECT:-spring}-valkey
+    container_name: stratum-app-${TENANT_ORG:-acme}-${APP_PROJECT:-spring}-valkey
     init: true
     user: "999:1000"
     read_only: true
 
     environment:
       TZ: "${TZ:-UTC}"
-      VALKEY_PASSWORD: "${CACHE_PASSWORD:-${REDIS_PASSWORD:-}}"
+      VALKEY_APP_USER: "${CACHE_USER:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}}"
+      VALKEY_APP_PASSWORD: "${CACHE_PASSWORD:?CACHE_PASSWORD is required when isolated/test Valkey is active}"
+      VALKEY_APP_PREFIX: "${CACHE_PREFIX:-${TENANT_ORG:-acme}_${APP_PROJECT:-spring}:}"
+      VALKEY_HEALTHCHECK_PASSWORD: "${VALKEY_HEALTHCHECK_PASSWORD:?VALKEY_HEALTHCHECK_PASSWORD is required when isolated/test Valkey is active}"
 
     entrypoint:
       - /bin/sh
       - -c
       - |
-        if [ -z "$${VALKEY_PASSWORD:-}" ]; then
-          echo "ERROR: CACHE_PASSWORD (or REDIS_PASSWORD) must be set when Valkey is enabled." >&2
-          exit 1
-        fi
         umask 077
-        printf 'user default on >%s ~* &* +@all -acl -config -module -debug -shutdown -save -bgsave -bgrewriteaof -replicaof -slaveof\n' "$$VALKEY_PASSWORD" > /tmp/users.acl
+        {
+          printf 'user default off\n'
+          printf 'user healthcheck on >%s -@all +ping\n' "$$VALKEY_HEALTHCHECK_PASSWORD"
+          printf 'user %s on >%s ~%s* &%s* +@all -@dangerous -acl -config -module -debug -shutdown -flushall -flushdb -save -bgsave -bgrewriteaof -replicaof -slaveof -keys\n' \
+            "$$VALKEY_APP_USER" "$$VALKEY_APP_PASSWORD" "$$VALKEY_APP_PREFIX" "$$VALKEY_APP_PREFIX"
+        } > /tmp/users.acl
         chmod 600 /tmp/users.acl
         exec valkey-server --aclfile /tmp/users.acl --save "" --appendonly no --maxmemory "${VALKEY_MAXMEMORY:-256mb}" --maxmemory-policy "${VALKEY_MAXMEMORY_POLICY:-allkeys-lru}" --tcp-backlog 511 --timeout 300 --dir /data
 
@@ -379,46 +334,43 @@ services:
           memory: "32M"
 
     healthcheck:
-      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$VALKEY_PASSWORD\" valkey-cli ping | grep -q PONG"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$VALKEY_HEALTHCHECK_PASSWORD\" valkey-cli --user healthcheck ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 3
       start_period: 3s
 
     profiles:
-      - multi-org-dedicated
-      - unique-org-dedicated
-      - standalone
+      - isolated
+      - test
 
     labels:
       <<: *app-labels
-      com.stratum-core.workload: "dedicated-valkey"
+      com.stratum-core.workload: "isolated-valkey"
+      stratum.role: "isolated-valkey"
 
-# ----------------------------------------------------------------------------
-# Networks
-# - tenant_network / stratum_applications: external platform networks
-# - app_internal: private blind bridge (`internal: true`, IPv6 disabled)
-# - standalone_local: loopback-publish bridge (`enable_icc=false`, standalone app only)
-# ----------------------------------------------------------------------------
 networks:
   tenant_network:
-    name: ${TENANT_NETWORK:-stratum_${TENANT_ORG}_internal}
-    external: true
-  stratum_applications:
-    name: ${STRATUM_APPLICATIONS_NETWORK:-stratum_applications}
+    name: ${TENANT_NETWORK:-stratum_${TENANT_ORG:-acme}_internal}
     external: true
   app_internal:
     name: ${APP_INTERNAL_NETWORK:-stratum_${APP_PROJECT:-spring}_internal}
     driver: bridge
     internal: true
     enable_ipv6: false
-  standalone_local:
-    name: ${APP_STANDALONE_NETWORK:-stratum_${APP_PROJECT:-spring}_standalone_local}
+    labels:
+      stratum.org: "${TENANT_ORG:-acme}"
+      stratum.role: "app-internal"
+  test_local:
+    name: ${APP_TEST_NETWORK:-stratum_${APP_PROJECT:-spring}_test_local}
     driver: bridge
     enable_ipv6: false
     driver_opts:
       com.docker.network.bridge.enable_icc: "false"
+    labels:
+      stratum.org: "${TENANT_ORG:-acme}"
+      stratum.role: "test-local"
 
 volumes:
   postgres_data:
-    name: stratum-app-${TENANT_ORG:-default}-${APP_PROJECT:-spring}-postgres-data
+    name: stratum-app-${TENANT_ORG:-acme}-${APP_PROJECT:-spring}-postgres-data

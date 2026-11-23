@@ -28,7 +28,7 @@ class StratumSpringApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.component").value("stratum-spring"))
-                .andExpect(jsonPath("$.revision").value("3.0.0"))
+                .andExpect(jsonPath("$.revision").value("3.1.0"))
                 .andExpect(jsonPath("$.project").value("spring"))
                 .andExpect(jsonPath("$.cache_engine").value("Valkey RESP"))
                 .andExpect(jsonPath("$.vm_vendor").doesNotExist())

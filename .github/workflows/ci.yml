@@ -38,21 +38,18 @@ jobs:
           docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.2 detect --source=/repo --verbose --no-banner
 
   # --------------------------------------------------------------------------
-  # 2. Compose Specification Matrix (All 5 Profiles + Outbound)
+  # 2. Compose Specification Matrix (All 3 Modes + Outbound)
   # --------------------------------------------------------------------------
   validate-compose-matrix:
-    name: Compose Profile Matrix (${{ matrix.profile }})
+    name: Compose Mode Matrix (${{ matrix.mode }})
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        profile:
-          - multi-org
-          - multi-org-dedicated
-          - unique-org
-          - unique-org-dedicated
-          - standalone
-          - outbound
+        mode:
+          - delegated
+          - isolated
+          - test
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
@@ -60,17 +57,13 @@ jobs:
       - name: Prepare CI Environment File
         run: cp .env.example .env.ci
 
-      - name: Validate Profile Configuration
+      - name: Validate Mode Configuration
         env:
-          TARGET_PROFILE: ${{ matrix.profile }}
+          TARGET_MODE: ${{ matrix.mode }}
         run: |
-          if [ "$TARGET_PROFILE" = "outbound" ]; then
-            docker compose --env-file .env.ci --profile outbound config --quiet
-            for prod in multi-org multi-org-dedicated unique-org unique-org-dedicated; do
-              docker compose --env-file .env.ci -f docker-compose.yml -f docker-compose.outbound.yml --profile "$prod" config --quiet
-            done
-          else
-            docker compose --env-file .env.ci --profile "$TARGET_PROFILE" config --quiet
+          docker compose --env-file .env.ci --profile "$TARGET_MODE" config --quiet
+          if [ "$TARGET_MODE" != "test" ]; then
+            docker compose --env-file .env.ci -f docker-compose.yml -f docker-compose.outbound.yml --profile "$TARGET_MODE" config --quiet
           fi
           rm -f .env.ci
 
@@ -91,7 +84,7 @@ jobs:
             exit 1
           fi
 
-      - name: Verify Zero Unprofiled Services & Removal of Legacy Profile 'all'
+      - name: Verify Zero Unprofiled Services & Legacy Profile Removal
         run: |
           cp .env.example .env.ci
           UNPROFILED=$(docker compose --env-file .env.ci config --services)
@@ -100,29 +93,29 @@ jobs:
             echo "Error: Unprofiled services detected: $UNPROFILED"
             exit 1
           fi
-          if grep -qE '^\s*-\s*all\s*$' docker-compose.yml; then
-            echo "Error: Legacy profile 'all' must not exist in docker-compose.yml!"
+          if grep -qE '^\s*-\s*(all|multi-org|multi-org-dedicated|unique-org|unique-org-dedicated|standalone)\s*$' docker-compose.yml; then
+            echo "Error: Retired legacy profile found in docker-compose.yml!"
             exit 1
           fi
 
-      - name: Verify Required & Optional Variable Contracts
+      - name: Verify Mode-Specific Variable Contracts
         run: |
           cp .env.example .env.ci
           sed -i 's/^TENANT_ORG=.*/TENANT_ORG=/' .env.ci
-          if docker compose --env-file .env.ci --profile multi-org config >/dev/null 2>&1; then
-            echo "Error: multi-org succeeded with empty TENANT_ORG!"
+          if docker compose --env-file .env.ci --profile delegated config >/dev/null 2>&1; then
+            echo "Error: delegated succeeded with empty TENANT_ORG!"
             rm -f .env.ci
             exit 1
           fi
-          if docker compose --env-file .env.ci --profile multi-org-dedicated config >/dev/null 2>&1; then
-            echo "Error: multi-org-dedicated succeeded with empty TENANT_ORG!"
+          if docker compose --env-file .env.ci --profile isolated config >/dev/null 2>&1; then
+            echo "Error: isolated succeeded with empty TENANT_ORG!"
             rm -f .env.ci
             exit 1
           fi
 
           cp .env.example .env.ci
           sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=/' .env.ci
-          if docker compose --env-file .env.ci --profile multi-org config >/dev/null 2>&1; then
+          if docker compose --env-file .env.ci --profile delegated config >/dev/null 2>&1; then
             echo "Error: Compose succeeded with empty DB_PASSWORD!"
             rm -f .env.ci
             exit 1
@@ -130,44 +123,56 @@ jobs:
 
           cp .env.example .env.ci
           sed -i 's/^CACHE_PASSWORD=.*/CACHE_PASSWORD=/' .env.ci
-          docker compose --env-file .env.ci --profile unique-org config --quiet
+          if docker compose --env-file .env.ci --profile delegated config >/dev/null 2>&1; then
+            echo "Error: delegated succeeded with empty CACHE_PASSWORD!"
+            rm -f .env.ci
+            exit 1
+          fi
+
+          cp .env.example .env.ci
+          sed -i 's/^VALKEY_HEALTHCHECK_PASSWORD=.*/VALKEY_HEALTHCHECK_PASSWORD=/' .env.ci
+          docker compose --env-file .env.ci --profile delegated config --quiet
+          if docker compose --env-file .env.ci --profile isolated config >/dev/null 2>&1; then
+            echo "Error: isolated succeeded with empty VALKEY_HEALTHCHECK_PASSWORD!"
+            rm -f .env.ci
+            exit 1
+          fi
           rm -f .env.ci
 
       - name: Verify Zero Public Ports, Pinned Images, Read-Only Rootfs & Network Isolation
         run: |
           cp .env.example .env.ci
-          for prof in multi-org multi-org-dedicated unique-org unique-org-dedicated standalone; do
+          for prof in delegated isolated test; do
             RENDERED=$(docker compose --env-file .env.ci --profile "$prof" config)
             if echo "$RENDERED" | grep -E '^\s*image:.*:latest(\s|$)'; then
-              echo "Error: Disallowed ':latest' tag found in profile $prof!"
+              echo "Error: Disallowed ':latest' tag found in mode $prof!"
               rm -f .env.ci
               exit 1
             fi
             if echo "$RENDERED" | grep -E 'host_ip:\s*0\.0\.0\.0|host_ip:\s*::'; then
-              echo "Error: Disallowed public port binding (0.0.0.0 / ::) in profile $prof!"
+              echo "Error: Disallowed public port binding (0.0.0.0 / ::) in mode $prof!"
               rm -f .env.ci
               exit 1
             fi
-            if [ "$prof" != "standalone" ] && echo "$RENDERED" | grep -q 'published:'; then
-              echo "Error: Host port binding found outside standalone in profile $prof!"
+            if [ "$prof" != "test" ] && echo "$RENDERED" | grep -q 'published:'; then
+              echo "Error: Host port binding found outside test mode in profile $prof!"
               rm -f .env.ci
               exit 1
             fi
           done
 
-          ALL_RENDERED=$(docker compose --env-file .env.ci --profile multi-org --profile multi-org-dedicated --profile unique-org --profile unique-org-dedicated --profile standalone config)
-          for svc in app-multi-org app-multi-org-dedicated app-unique-org app-unique-org-dedicated app-standalone postgres valkey; do
+          ALL_RENDERED=$(docker compose --env-file .env.ci --profile delegated --profile isolated --profile test config)
+          for svc in app-delegated app-isolated app-test postgres valkey; do
             BLOCK=$(echo "$ALL_RENDERED" | awk "/^  ${svc}:/{flag=1;next}/^(  )?[a-z0-9_-]+:/{flag=0}flag")
             echo "$BLOCK" | grep -q 'read_only: true' || { echo "Error: ${svc} missing read_only: true"; rm -f .env.ci; exit 1; }
             echo "$BLOCK" | grep -q 'no-new-privileges:true' || { echo "Error: ${svc} missing no-new-privileges:true"; rm -f .env.ci; exit 1; }
             echo "$BLOCK" | grep -q -- '- ALL' || { echo "Error: ${svc} missing cap_drop: [ALL]"; rm -f .env.ci; exit 1; }
           done
 
-          # Verify outbound attaches ONLY web services, never postgres or valkey
-          OUTBOUND_DED=$(docker compose --env-file .env.ci -f docker-compose.yml -f docker-compose.outbound.yml --profile unique-org-dedicated config)
+          OUTBOUND_ISO=$(docker compose --env-file .env.ci -f docker-compose.yml -f docker-compose.outbound.yml --profile isolated config)
           for eng in postgres valkey; do
-            ENG_BLOCK=$(echo "$OUTBOUND_DED" | awk "/^  ${eng}:/{flag=1;next}/^(  )?[a-z0-9_-]+:/{flag=0}flag")
-            if echo "$ENG_BLOCK" | grep -qE 'stratum_outbound|tenant_network|stratum_applications'; then
+            ENG_BLOCK=$(echo "$OUTBOUND_ISO" | awk "/^  ${eng}:/{flag=1;next}/^(  )?[a-z0-9_-]+:/{flag=0}flag")
+            if echo "$ENG_BLOCK" | grep -qE 'stratum_outbound|tenant_network'; then
               echo "Error: Engine ${eng} attached to disallowed external/outbound network!"
               rm -f .env.ci
               exit 1
@@ -208,10 +213,10 @@ jobs:
         run: mvn test -B --no-transfer-progress
 
   # --------------------------------------------------------------------------
-  # 5. Docker Build, Trivy Image Scan & Standalone Runtime Smoke Test
+  # 5. Docker Build, Trivy Image Scan & Test-Mode Runtime Smoke Test
   # --------------------------------------------------------------------------
   docker-smoke-test:
-    name: Docker Build, Trivy Scan & Standalone Smoke Test
+    name: Docker Build, Trivy Scan & Test-Mode Smoke Test
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     needs: [lint-and-secrets, validate-compose-matrix, security-audit, java-tests]
     steps:
@@ -225,29 +230,29 @@ jobs:
         run: cp .env.example .env.ci
 
       - name: Build Application Container
-        run: docker compose --env-file .env.ci --profile standalone build app-standalone
+        run: docker compose --env-file .env.ci --profile test build app-test
 
       - name: Scan Built Application Image (Trivy)
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 image --exit-code 0 --severity HIGH,CRITICAL --no-progress stratum-spring:3.0.0
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 image --exit-code 0 --severity HIGH,CRITICAL --no-progress stratum-spring:3.1.0
 
-      - name: Boot Standalone Stack (App + PostgreSQL 16 + Valkey 8.1 ACL)
-        run: docker compose --env-file .env.ci --profile standalone up -d
+      - name: Boot Test Stack (App + PostgreSQL 16 + Valkey 8.1 ACL)
+        run: docker compose --env-file .env.ci --profile test up -d
 
-      - name: Wait for All Standalone Services to Become Healthy
+      - name: Wait for All Test-Mode Services to Become Healthy
         run: |
-          echo "Waiting for standalone stack health..."
+          echo "Waiting for test-mode stack health..."
           for i in $(seq 1 40); do
-            APP_H=$(docker compose --env-file .env.ci --profile standalone ps --format json | grep -o '"Health":"[^"]*"' || true)
-            if docker compose --env-file .env.ci --profile standalone exec -T app-standalone curl -f -s http://127.0.0.1:8080/actuator/health >/dev/null 2>&1 \
-              && docker compose --env-file .env.ci --profile standalone exec -T valkey sh -c 'REDISCLI_AUTH="$VALKEY_PASSWORD" valkey-cli ping' 2>/dev/null | grep -q PONG \
-              && docker compose --env-file .env.ci --profile standalone exec -T postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>&1; then
-              echo "Standalone stack is UP and HEALTHY ($APP_H)!"
+            APP_H=$(docker compose --env-file .env.ci --profile test ps --format json | grep -o '"Health":"[^"]*"' || true)
+            if docker compose --env-file .env.ci --profile test exec -T app-test curl -f -s http://127.0.0.1:8080/actuator/health >/dev/null 2>&1 \
+              && docker compose --env-file .env.ci --profile test exec -T valkey sh -c 'REDISCLI_AUTH="$VALKEY_HEALTHCHECK_PASSWORD" valkey-cli --user healthcheck ping' 2>/dev/null | grep -q PONG \
+              && docker compose --env-file .env.ci --profile test exec -T postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>&1; then
+              echo "Test stack is UP and HEALTHY ($APP_H)!"
               break
             fi
             if [ "$i" -eq 40 ]; then
-              echo "Timeout waiting for standalone stack!"
-              docker compose --env-file .env.ci --profile standalone logs
+              echo "Timeout waiting for test stack!"
+              docker compose --env-file .env.ci --profile test logs
               rm -f .env.ci
               exit 1
             fi
@@ -257,7 +262,7 @@ jobs:
       - name: Verify Spring Endpoints, Read-Only Rootfs, SCRAM-SHA-256 & Valkey ACLs
         run: |
           ROOT_JSON=$(curl -fsS http://127.0.0.1:8080/)
-          echo "$ROOT_JSON" | grep -q '"revision":"3.0.0"'
+          echo "$ROOT_JSON" | grep -q '"revision":"3.1.0"'
           echo "$ROOT_JSON" | grep -q '"cache_engine":"Valkey RESP"'
 
           curl -fsS http://127.0.0.1:8080/health | grep -q '"status":"UP"'
@@ -273,23 +278,25 @@ jobs:
           [ "$(docker network inspect stratum_spring_internal --format '{{.Internal}}')" = "true" ]
 
           # Verify PostgreSQL scram-sha-256
-          SCRAM=$(docker compose --env-file .env.ci --profile standalone exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SHOW password_encryption;"')
+          SCRAM=$(docker compose --env-file .env.ci --profile test exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SHOW password_encryption;"')
           [ "$SCRAM" = "scram-sha-256" ] || { echo "Expected scram-sha-256, got $SCRAM"; exit 1; }
 
-          # Verify Valkey ACL restrictions & mode 600
-          ACL_STAT=$(docker compose --env-file .env.ci --profile standalone exec -T valkey stat -c '%a' /tmp/users.acl)
+          # Verify Valkey ACL restrictions: default off, healthcheck -@all +ping, prefix-scoped app user
+          ACL_STAT=$(docker compose --env-file .env.ci --profile test exec -T valkey stat -c '%a' /tmp/users.acl)
           [ "$ACL_STAT" = "600" ] || { echo "Expected /tmp/users.acl mode 600, got $ACL_STAT"; exit 1; }
-          CFG=$(docker compose --env-file .env.ci --profile standalone exec -T valkey sh -c 'REDISCLI_AUTH="$VALKEY_PASSWORD" valkey-cli CONFIG GET maxmemory' 2>&1 || true)
+          DEF=$(docker compose --env-file .env.ci --profile test exec -T valkey valkey-cli ping 2>&1 || true)
+          echo "$DEF" | grep -qiE 'NOAUTH|NOPERM|WRONGPASS|disabled'
+          CFG=$(docker compose --env-file .env.ci --profile test exec -T valkey sh -c 'REDISCLI_AUTH="$VALKEY_APP_PASSWORD" valkey-cli --user "$VALKEY_APP_USER" CONFIG GET maxmemory' 2>&1 || true)
           echo "$CFG" | grep -qiE "NOPERM|no permissions" || { echo "Expected CONFIG blocked by ACL, got: $CFG"; exit 1; }
-          MOD=$(docker compose --env-file .env.ci --profile standalone exec -T valkey sh -c 'REDISCLI_AUTH="$VALKEY_PASSWORD" valkey-cli MODULE LIST' 2>&1 || true)
-          echo "$MOD" | grep -qiE "NOPERM|no permissions" || { echo "Expected MODULE blocked by ACL, got: $MOD"; exit 1; }
+          CROSS=$(docker compose --env-file .env.ci --profile test exec -T valkey sh -c 'REDISCLI_AUTH="$VALKEY_APP_PASSWORD" valkey-cli --user "$VALKEY_APP_USER" SET other:bad x' 2>&1 || true)
+          echo "$CROSS" | grep -qiE "NOPERM|no permissions" || { echo "Expected cross-prefix SET blocked by ACL, got: $CROSS"; exit 1; }
 
       - name: Inspect Container Logs on Failure
         if: failure()
-        run: docker compose --env-file .env.ci --profile standalone logs
+        run: docker compose --env-file .env.ci --profile test logs
 
       - name: Tear Down Stack
         if: always()
         run: |
-          docker compose --env-file .env.ci --profile standalone down -v || true
+          docker compose --env-file .env.ci --profile test down -v || true
           rm -f .env.ci

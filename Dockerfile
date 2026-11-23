@@ -22,6 +22,7 @@ RUN if [ -f "pom.xml" ]; then \
 COPY . .
 
 # Compile source to executable JAR or capture existing pre-built artifact
+# hadolint ignore=DL4006
 RUN if [ -f "pom.xml" ]; then \
       echo "[Stratum-Spring] Building executable JAR via Maven..." && \
       mvn clean package -DskipTests --no-transfer-progress && \

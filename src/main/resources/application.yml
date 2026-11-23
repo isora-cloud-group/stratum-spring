@@ -12,8 +12,13 @@ spring:
     redis:
       host: ${CACHE_HOST:${REDIS_HOST:${SPRING_DATA_REDIS_HOST:valkey}}}
       port: ${CACHE_PORT:${REDIS_PORT:${SPRING_DATA_REDIS_PORT:6379}}}
+      username: ${CACHE_USER:${REDIS_USERNAME:${SPRING_DATA_REDIS_USERNAME:}}}
       password: ${CACHE_PASSWORD:${REDIS_PASSWORD:${SPRING_DATA_REDIS_PASSWORD:}}}
       timeout: 3000ms
+  cache:
+    redis:
+      use-key-prefix: true
+      key-prefix: ${CACHE_PREFIX:${REDIS_PREFIX:${SPRING_CACHE_REDIS_KEY_PREFIX:}}}
 
 management:
   endpoints:
