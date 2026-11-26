@@ -141,6 +141,6 @@ curl -fsS http://127.0.0.1:8080/actuator/health
 
 ## 6. License & Authorship
 
-- **Author & Copyright:** Sandra Gabriela Puerto Torres (SGPT) / Isora Cloud Group
-- **AI Engineering:** Google Antigravity AI · DeepSeek
+- **Architect & Designer:** Sandra Gabriela Puerto Torres (SGPT) / Isora Cloud Group *(not the code creator)*
+- **Code Generation & AI Engineering:** Google Antigravity AI · DeepSeek *(initial v1 code generation)*
 - **License:** Apache License, Version 2.0 ([LICENSE](LICENSE)) — see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for upstream software notices.
