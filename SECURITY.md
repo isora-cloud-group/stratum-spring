@@ -19,7 +19,7 @@
 
 ## 2. Reporting a Vulnerability
 
-Report security issues to **security@isora.com.co**. Verified disclosures receive response within 48 hours.  
+Report security issues to **security@isora.com.co**. Disclosures are reviewed on a voluntary, best-effort basis (community open-source project; no commercial SLA).  
 **Do not open public GitHub issues for security vulnerabilities.**
 
 ---
