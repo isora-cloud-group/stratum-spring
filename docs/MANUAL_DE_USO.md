@@ -8,8 +8,8 @@
 **Component:** Enterprise Application Workload (Java 21 LTS / Spring Boot 3.3+ — Tier 3)  
 **Revision:** 3.1.0  
 **License:** Apache License, Version 2.0 (Apache-2.0)  
-**Author & Copyright:** Sandra Gabriela Puerto Torres (SGPT) / Isora Cloud Group  
-**AI Engineering:** Google Antigravity AI · DeepSeek  
+**Architect & Designer:** Sandra Gabriela Puerto Torres (SGPT) / Isora Cloud Group *(not the code creator)*  
+**Code Generation & AI Engineering:** Google Antigravity AI · DeepSeek *(initial v1 code generation)*  
 **Contact & Support:** `contact@isora.com.co` | [https://stratum.isora.com.co](https://stratum.isora.com.co)
 
 ---

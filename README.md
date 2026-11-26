@@ -8,7 +8,7 @@
 > 📖 **[Step-by-Step Operations and Deployment Manual](docs/MANUAL_DE_USO.md)** · 📜 **[Third-Party Notices & Licenses](THIRD-PARTY-NOTICES.md)**
 
 [![Platform](https://img.shields.io/badge/Platform-Stratum%20v3.1-4f46e5?style=for-the-badge&logo=docker&logoColor=white)](#1-overview)
-[![Author](https://img.shields.io/badge/Copyright%20%26%20Architect-Sandra%20Gabriela%20Puerto%20Torres%20(SGPT)-f59e0b?style=for-the-badge&logo=shield&logoColor=white)](https://sandrapuerto.com)
+[![Architect & Designer](https://img.shields.io/badge/Architect%20%26%20Designer-Sandra%20Gabriela%20Puerto%20Torres%20(SGPT)-f59e0b?style=for-the-badge&logo=shield&logoColor=white)](https://www.linkedin.com/in/sandra-puerto/)
 [![Distributor](https://img.shields.io/badge/Distributor-Isora%20Cloud%20Group-0ea5e9?style=for-the-badge&logo=cloud&logoColor=white)](https://stratum.isora.com.co)
 [![Java](https://img.shields.io/badge/Java-21%20LTS-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://adoptium.net/)
 [![Spring](https://img.shields.io/badge/Spring%20Boot-3.3+-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
@@ -139,7 +139,7 @@ curl -fsS http://127.0.0.1:8080/actuator/health
 
 ---
 
-## 6. License & Authorship
+## 6. Architecture, Design & License
 
 - **Architect & Designer:** Sandra Gabriela Puerto Torres (SGPT) / Isora Cloud Group *(not the code creator)*
 - **Code Generation & AI Engineering:** Google Antigravity AI · DeepSeek *(initial v1 code generation)*
